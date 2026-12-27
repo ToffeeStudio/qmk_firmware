@@ -35,17 +35,19 @@ clang -std=c11 -O1 -g -fsanitize=address,undefined -DMODULE_LED_DISCOVERY \
   lighting/groups.c lighting/lighting.c lighting/test_mode.c lighting/power.c lighting/power_profile.c -o "$test_dir/calibration-groups"
 "$test_dir/calibration-groups"
 clang -std=c11 -O1 -g -fsanitize=address,undefined -DMODULE_LED_DISCOVERY \
-  -DMODULE_EXTENSIVE_TEST -DMODULE_POWER_CALIBRATION -DMODULE_MANUAL_MEASUREMENT -DMODULE_TEST_BUILD_ID=0x26101002 \
+  -DMODULE_EXTENSIVE_TEST -DMODULE_POWER_CALIBRATION -DMODULE_MANUAL_MEASUREMENT -DMODULE_TEST_BUILD_ID=0x26122701 \
   -I tools/tests/include -I ../../../tmk_core/protocol -I . -I "$test_dir" tools/tests/groups_test.c \
   lighting/groups.c lighting/lighting.c lighting/test_mode.c lighting/power.c lighting/power_profile.c -o "$test_dir/manual-groups"
 "$test_dir/manual-groups"
 # Compile the actual rear persistence functions, excluding unrelated display I/O.
 sed -n '/^extern animation_t\* underglow_animations\[\];/,$p' persistence.c > "$test_dir/module_persistence.inc"
 test -s "$test_dir/module_persistence.inc"
-for mode in production temporary current-unlimited; do
+for mode in production temporary current-unlimited usb-500ma manual; do
   mode_define=""
   if [ "$mode" = temporary ]; then mode_define="-DMODULE_EXTENSIVE_TEST"; fi
   if [ "$mode" = current-unlimited ]; then mode_define="-DMODULE_CURRENT_UNLIMITED"; fi
+  if [ "$mode" = usb-500ma ]; then mode_define="-DMODULE_USB_500MA"; fi
+  if [ "$mode" = manual ]; then mode_define="-DMODULE_EXTENSIVE_TEST -DMODULE_POWER_CALIBRATION -DMODULE_MANUAL_MEASUREMENT"; fi
   clang -std=c11 -O1 -g -fsanitize=address,undefined -DMODULE_LED_DISCOVERY $mode_define \
     -I tools/tests/include -I . -I "$test_dir" tools/tests/underglow_persistence_test.c \
     -o "$test_dir/rear-$mode"

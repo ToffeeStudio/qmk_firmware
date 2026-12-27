@@ -97,9 +97,9 @@ int main(void) {
 #if !defined(MODULE_POWER_CALIBRATION) && !defined(POWER_TEST_PROFILE)
     // Repaired PCB-B model; the whole-board cap includes the fitted baseline.
 #ifdef MODULE_USB_500MA
-    assert(module_power_profile.revision == 15 && module_power_profile.configured);
-    assert(module_power_profile.board_limit_ma == 450);
-    assert(module_power_led_budget(&module_power_profile) == 375);
+    assert(module_power_profile.revision == 17 && module_power_profile.configured);
+    assert(module_power_profile.board_limit_ma == 485);
+    assert(module_power_led_budget(&module_power_profile) == 410);
 #else
     assert(module_power_profile.revision == 13 && module_power_profile.configured);
     assert(module_power_profile.board_limit_ma == 940);
@@ -312,5 +312,24 @@ int main(void) {
     usb_device_state = USB_DEVICE_STATE_SUSPEND;
     rgb_matrix_driver.flush();
     for (unsigned i = 0; i < 201; i++) assert(!wire[i].r && !wire[i].g && !wire[i].b);
+#ifdef MODULE_USB_500MA
+    usb_device_state = USB_DEVICE_STATE_CONFIGURED;
+    // Exercise the actual USB profile through the final driver and HID telemetry.
+    for (unsigned trial = 0; trial < 20000; ++trial) {
+        for (unsigned i = 0; i < RGB_MATRIX_LED_COUNT; ++i) {
+            unsigned range = trial % 2 ? 256 : 64;
+            rgb_matrix_ws2812_array[i] = (RGB){.r=random32()%range, .g=random32()%range, .b=random32()%range};
+        }
+        startup = trial < 1001 ? trial : 1000;
+        rgb_matrix_driver.flush();
+        uint8_t telemetry[25];
+        lighting_power_status(telemetry);
+        assert(u16(telemetry + 2) == 17 && u16(telemetry + 8) == 485);
+        assert(u16(telemetry + 10) == 75 && u16(telemetry + 22) == 410);
+        assert(u16(telemetry + 16) == (demand(wire, &module_power_profile) + 254999) / 255000);
+        assert(75 + u16(telemetry + 16) <= 485);
+    }
+    puts("500 mA USB PASS: profile 17, 20,000 transmitted frames at or below 485 mA estimated total.");
+#endif
     puts("Power PASS: 20,000 bounded frames, immutable render buffer, colour coefficients, package limits, 103/padding, final TX, 1001 fade phases, read-only telemetry; no hardware.");
 }

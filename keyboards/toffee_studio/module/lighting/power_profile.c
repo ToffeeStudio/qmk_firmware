@@ -49,13 +49,13 @@ const module_power_profile_t module_power_profile = {
 // See AUTORESEARCH/04-09-2026 PCB Lacking Current/
 // repaired-b-fit-20261021/fit.json for data/provenance/limitations.
 // Normal defaults to 940 mA estimated BOARD current, including idle consumption.
-// MODULE_USB_500MA selects 450 mA total, leaving 50 mA nominal headroom below
-// a configured 500 mA USB allowance. The fitted 75 mA baseline leaves 375 mA
+// MODULE_USB_500MA selects 485 mA total, leaving 15 mA nominal headroom below
+// a configured 500 mA USB allowance. The fitted 75 mA baseline leaves 410 mA
 // for LEDs. Existing render/output caps, startup and saves stay intact.
 // This caps an ESTIMATE, not sensed current or a certified hardware-safe load.
 const module_power_profile_t module_power_profile = {
 #ifdef MODULE_USB_500MA
-    .revision = 15,
+    .revision = 17, // 15 was the 450 mA build. 16 is the desktop experiment.
 #elif defined(MODULE_CURRENT_UNLIMITED)
     .revision = 14, // Normal saves/startup/output caps; current estimate only.
 #else
@@ -64,7 +64,7 @@ const module_power_profile_t module_power_profile = {
     .front_badge_max = 190, // 25 October: user-requested shared front/badge cap.
     .configured = true,
 #ifdef MODULE_USB_500MA
-    .board_limit_ma = 450,
+    .board_limit_ma = 485,
 #else
     .board_limit_ma = 940,
 #endif

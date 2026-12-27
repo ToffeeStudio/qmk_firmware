@@ -6,6 +6,12 @@ handover, not a live device-status feed. Read the repository's
 
 ## Current status
 
+**27 December 2026 · Local 500 mA USB option.** [Profile 17](documentation/usb-500ma.md)
+enforces a 485 mA estimated board budget (75 mA baseline and 410 mA LEDs).
+Profile 15 remains the earlier 450 mA release. Hardware checks are pending.
+The manual measurement candidate uses build 0x26122701, lighting v3 and
+the existing unbounded, dark-start, temporary lighting behaviour.
+
 **27 December 2026 · Local RGBLight candidate, hardware check pending.**
 The rear now supports the 43 VIA RGBLight entries in order, including Off.
 The Module keeps saved effects 0–9 and uses 10–52 for VIA modes 0–42.
