@@ -249,8 +249,8 @@ void load_underglow_config(void) {
 
     // 3. IMPORTANT: Validate and set the animation ID and pointer.
     if (loaded_config.current_animation_id < UNDERGLOW_ANIMATION_COUNT) {
-        g_underglow_config.current_animation_id = loaded_config.current_animation_id;
-        g_underglow_config.active_animation = underglow_animations[g_underglow_config.current_animation_id];
+        underglow_manager_set_anim(loaded_config.current_animation_id);
+        underglow_save_pending = false;
         uprintf("PERSIST: Restored animation ID: %u\n", g_underglow_config.current_animation_id);
     } else {
         uprintf("PERSIST: WARN! Saved animation ID %u is invalid. Reverting to default.\n", loaded_config.current_animation_id);

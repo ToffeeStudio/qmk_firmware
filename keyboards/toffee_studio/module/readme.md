@@ -6,6 +6,17 @@ handover, not a live device-status feed. Read the repository's
 
 ## Current status
 
+**27 December 2026 · Local RGBLight candidate, hardware check pending.**
+The rear now supports the 43 VIA RGBLight entries in order, including Off.
+The Module keeps saved effects 0–9 and uses 10–52 for VIA modes 0–42.
+Capability 0x85 appends 43 after the badge count. Rear state 0x76 appends
+43 after saturation. Clients should offer the new menu only when advertised.
+[QMK RGBLight](animations/qmk_underglow.c) renders into a buffer for the
+22 rear LEDs. The Module retains the brightness ceiling, startup fade,
+rescue and final power limiter. QMK's numbered variants set the timing.
+From this directory run `sh tools/test_lighting_host.sh` and
+`sh tools/test_rgblight_host.sh gcc-15` (GNU C). No release or flash.
+
 **15 October lighting expansion — normal firmware FLASHED locally.** Lighting
 protocol3 exposes45 front options (Off plus44 effects), preserving IDs0–8.
 Native reactive/splash/heatmap/digital-rain modes use QMK's existing keypress

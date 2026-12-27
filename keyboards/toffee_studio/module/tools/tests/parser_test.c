@@ -9,7 +9,7 @@
 #endif
 
 static uint8_t *return_buf;
-const uint8_t UNDERGLOW_ANIMATION_COUNT = 10;
+const uint8_t UNDERGLOW_ANIMATION_COUNT = MODULE_QMK_FIRST + MODULE_QMK_COUNT;
 void underglow_manager_set_anim(uint8_t value) {g_underglow_config.current_animation_id = value;}
 void underglow_manager_set_speed(uint8_t value) {g_underglow_config.speed = value;}
 void underglow_manager_set_color_hsv(uint8_t h, uint8_t s, uint8_t v) {g_underglow_config.color = (HSV){h, s, v};}
@@ -204,7 +204,16 @@ static void test_parser(void) {
     assert(module_raw_hid_parse_packet(caps, 32) == 0);
     assert(memcmp(caps + 1, (uint8_t[]){3, 66, 22, 16, 104, MODULE_FRONT_EFFECT_COUNT, MODULE_BADGE_EFFECT_COUNT}, 7) == 0);
     reject_packet(id_lighting_badge_set, (uint8_t[]){2, 18, 0, 255}, 4);
-    reject_packet(id_lighting_set_animation, (uint8_t[]){10}, 1);
+    assert(caps[8] == 43);
+    for (uint8_t mode = 0; mode < 43; mode++) {
+        uint8_t id = MODULE_QMK_FIRST + mode;
+        assert(packet(id_lighting_set_animation, &id, 1) == 0);
+        uint8_t readback[32] = {9, id_lighting_get_state};
+        assert(module_raw_hid_parse_packet(readback, sizeof(readback)) == 0);
+        assert(readback[1] == id && readback[6] == 43);
+    }
+    reject_packet(id_lighting_set_animation, (uint8_t[]){53}, 1);
+    reject_packet(id_lighting_set_animation, (uint8_t[]){255}, 1);
     reject_packet(id_lighting_discovery_back, (uint8_t[]){2, 64}, 2);
 
     // Adjacent and interleaved physical groups remain exactly selected.

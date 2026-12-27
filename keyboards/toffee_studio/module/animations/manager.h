@@ -1,5 +1,6 @@
 #pragma once
 #include "animation.h"
+#include "qmk_underglow.h"
 
 typedef enum {
     ANIM_ID_SOLID = 0,

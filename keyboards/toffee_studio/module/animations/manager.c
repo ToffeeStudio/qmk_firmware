@@ -17,7 +17,7 @@
 #include "anim_rainbow_vortex.h"
 #include "anim_vortex.h"
 #include "anim_comet_tail.h"
-// #include "anim_rainbow_wave.h"
+
 
 
 // The global configuration for the entire underglow system.
@@ -38,11 +38,10 @@ animation_t* underglow_animations[] = {
     &anim_rainbow_vortex,
     &anim_vortex,
     &anim_comet_tail,
-    // &anim_rainbow_wave,
 };
 
-// This calculates the total number of animations automatically.
-const uint8_t UNDERGLOW_ANIMATION_COUNT = sizeof(underglow_animations) / sizeof(animation_t*);
+_Static_assert(ARRAY_SIZE(underglow_animations) == MODULE_QMK_FIRST, "Preserve saved Module IDs");
+const uint8_t UNDERGLOW_ANIMATION_COUNT = MODULE_QMK_FIRST + MODULE_QMK_COUNT;
 
 
 /**
@@ -70,6 +69,13 @@ void underglow_manager_init(void) {
  * @brief The main update task for the underglow system.
  */
 void underglow_manager_task(void) {
+    if (g_underglow_config.current_animation_id >= MODULE_QMK_FIRST) {
+        // Apply the same CIE brightness ceiling to every mode, including
+        // RGB Test, Christmas and Breathing which generate their own values.
+        uint8_t level = hsv_to_rgb((HSV){0, 0, g_underglow_config.brightness}).r;
+        lighting_draw_rear(module_rgblight_frame(), level);
+        return;
+    }
     // Prepare the parameter struct that will be passed to the animation functions.
     animation_params_t params;
     params.time   = timer_read32();
@@ -101,35 +107,21 @@ void underglow_manager_task(void) {
  * @brief Cycles to the next available underglow animation.
  */
 void underglow_manager_next_anim(void) {
-    // Increment the animation ID, wrapping around to the beginning if we reach the end.
-    g_underglow_config.current_animation_id = (g_underglow_config.current_animation_id + 1) % UNDERGLOW_ANIMATION_COUNT;
-
-    // Update the pointer to the now-active animation.
-    g_underglow_config.active_animation = underglow_animations[g_underglow_config.current_animation_id];
-
-    // If the new animation has an initialization function, run it to reset its state.
-    if (g_underglow_config.active_animation->init) {
-        g_underglow_config.active_animation->init(g_underglow_config.active_animation->state);
-    }
-    schedule_underglow_save();
+    uint8_t current = g_underglow_config.current_animation_id;
+    uint8_t next = current < MODULE_QMK_FIRST || current + 1 == UNDERGLOW_ANIMATION_COUNT ? MODULE_QMK_FIRST : current + 1;
+    underglow_manager_set_anim(next);
 }
 
-/**
- * @brief Sets the underglow animation to a specific ID.
- * @param anim_id The index of the animation in the underglow_animations array.
- */
 void underglow_manager_set_anim(uint8_t anim_id) {
-    if (anim_id >= UNDERGLOW_ANIMATION_COUNT) {
-        return;
-    }
-
-    // Set the new animation
+    if (anim_id >= UNDERGLOW_ANIMATION_COUNT) return;
     g_underglow_config.current_animation_id = anim_id;
-    g_underglow_config.active_animation = underglow_animations[anim_id];
-
-    // Initialize the new animation if it has an init function.
-    if (g_underglow_config.active_animation->init) {
-        g_underglow_config.active_animation->init(g_underglow_config.active_animation->state);
+    if (anim_id >= MODULE_QMK_FIRST) {
+        g_underglow_config.active_animation = NULL;
+        module_rgblight_select(anim_id - MODULE_QMK_FIRST, g_underglow_config.color, g_underglow_config.speed);
+    } else {
+        animation_t *animation = underglow_animations[anim_id];
+        g_underglow_config.active_animation = animation;
+        if (animation->init) animation->init(animation->state);
     }
     schedule_underglow_save();
 }
@@ -140,6 +132,7 @@ void underglow_manager_set_anim(uint8_t anim_id) {
  */
 void underglow_manager_set_speed(uint8_t speed) {
     g_underglow_config.speed = speed;
+    if (g_underglow_config.current_animation_id >= MODULE_QMK_FIRST) module_rgblight_speed(speed);
     schedule_underglow_save();
 }
 
@@ -171,6 +164,7 @@ void underglow_manager_set_brightness(uint8_t brightness) {
  * @param s Saturation (0-255)
  */
 void underglow_manager_set_color_hs(uint8_t h, uint8_t s) {
+    if (g_underglow_config.current_animation_id >= MODULE_QMK_FIRST) module_rgblight_color(h, s);
     g_underglow_config.color.h = h;
     g_underglow_config.color.s = s;
     g_underglow_config.color.v = 255; // Always use full value for the base color

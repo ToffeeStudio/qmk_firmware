@@ -84,6 +84,17 @@ static void qmk_render(void) {
 #include "test_mode_test.c"
 #endif
 int main(void) {
+    lighting_init();
+    rgb_led_t rear_pixels[MODULE_REAR_LEDS];
+    for (uint8_t i = 0; i < MODULE_REAR_LEDS; ++i) rear_pixels[i] = (RGB){.r=i+1,.b=255};
+    uint8_t ids[] = {90,89,88,87,86,85,84,82,81,33,32,1,3,5,8,9,11,12,14,16,48,49};
+    lighting_draw_rear(rear_pixels, 255);
+    for (uint8_t i = 0; i < MODULE_REAR_LEDS; ++i) {
+        assert(g_led_config.flags[ids[i]] == LED_FLAG_UNDERGLOW);
+        assert(rgb_matrix_ws2812_array[ids[i]].r == i+1);
+    }
+    lighting_draw_rear(rear_pixels, 0);
+    for (uint8_t i = 0; i < MODULE_REAR_LEDS; ++i) assert(!rgb_matrix_ws2812_array[ids[i]].b);
     test_boot_lighting_reset();
     test_startup_lighting();
 #ifndef MODULE_EXTENSIVE_TEST

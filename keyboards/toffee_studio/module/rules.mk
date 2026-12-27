@@ -28,11 +28,11 @@ SRC += lighting/groups.c lighting/storage.c lighting/power.c lighting/power_prof
        animations/anim_solid.c \
        animations/anim_rainbow_vortex.c \
        animations/anim_vortex.c \
-       animations/anim_comet_tail.c
+       animations/anim_comet_tail.c animations/qmk_underglow.c
 
 VPATH += keyboards/toffee_studio/module/rawhid
 VPATH += keyboards/toffee_studio/module/display
-VPATH += keyboards/toffee_studio/module/animations
+VPATH += keyboards/toffee_studio/module/animations quantum/rgblight
 
 PICO_FLASH_SIZE_BYTES = 16*1024*1024
 FLASH_RESERVATION_KB = 1024

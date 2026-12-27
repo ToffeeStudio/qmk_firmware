@@ -5,7 +5,7 @@
 #define EECONFIG_USER_DATA_SIZE 0
 #define EECONFIG_KEYBOARD ((void *)(uintptr_t)15)
 animation_config_t g_underglow_config;
-const uint8_t UNDERGLOW_ANIMATION_COUNT = 10;
+const uint8_t UNDERGLOW_ANIMATION_COUNT = MODULE_QMK_FIRST + MODULE_QMK_COUNT;
 static uint8_t memory[23];
 static uint32_t now;
 static unsigned writes;
@@ -70,6 +70,13 @@ int main(void) {
         memory[15 + (field == 0 ? 0 : field == 1 ? 2 : 3)] = 255;
         g_underglow_config.brightness = 42;
         load_underglow_config(); assert(g_underglow_config.brightness == 42);
+    }
+    for (uint8_t id = MODULE_QMK_FIRST; id < UNDERGLOW_ANIMATION_COUNT; ++id) {
+        g_underglow_config.current_animation_id = id;
+        save_underglow_config();
+        g_underglow_config.current_animation_id = 0;
+        load_underglow_config();
+        assert(g_underglow_config.current_animation_id == id);
     }
     puts("Production rear persistence PASS: saved startup; 1000ms debounce; unchanged-write suppression; timer wrap; invalid records; EEPROM boundary preservation.");
 #endif

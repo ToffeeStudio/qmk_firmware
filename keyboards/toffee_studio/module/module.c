@@ -4,6 +4,7 @@
 #include "display/cdc_handler.h"
 #include "lighting/lighting.h"
 #include "lighting/groups.h"
+#include "animations/manager.h"
 #include "display/wpm_indicator.h"
 #include "quantum.h" // Includes core QMK functionality, ChibiOS, config files etc.
 #include "rgb_matrix.h"
@@ -157,7 +158,9 @@ static screen_recovery_phase_t screen_recovery_phase = SCREEN_RECOVERY_IDLE;
 #endif
 
 void matrix_scan_user(void) {
-#ifndef MODULE_LED_DISCOVERY
+#ifdef MODULE_LED_DISCOVERY
+    if (g_underglow_config.current_animation_id >= MODULE_QMK_FIRST) module_rgblight_tick();
+#else
     static uint32_t wpm_timer = 0;
     if (timer_elapsed32(wpm_timer) > 25) {
         wpm_timer = timer_read32();

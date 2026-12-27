@@ -1106,6 +1106,7 @@ static int parse_get_lighting_state(uint8_t *data, uint8_t length) {
     response_payload[2] = g_underglow_config.brightness;
     response_payload[3] = g_underglow_config.color.h;
     response_payload[4] = g_underglow_config.color.s;
+    response_payload[5] = MODULE_QMK_COUNT;
     // The rest of the buffer is zeroed by the host, so no need to clear it. The first byte of the buffer (return_buf[0]) will be set to success by the caller.
     return module_ret_success;
 }
@@ -1305,6 +1306,7 @@ int module_raw_hid_parse_packet(uint8_t *data, uint8_t length) {
             data[5] = MODULE_MAPPED_LED_COUNT;
             data[6] = MODULE_FRONT_EFFECT_COUNT;
             data[7] = MODULE_BADGE_EFFECT_COUNT;
+            data[8] = MODULE_QMK_COUNT;
             err = module_ret_success;
             break;
         case id_lighting_badge_animation_get:

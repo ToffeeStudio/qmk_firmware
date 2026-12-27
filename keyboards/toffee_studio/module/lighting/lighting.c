@@ -107,6 +107,18 @@ static const struct { uint8_t index, x, y; } discovery_back_leds[] = {
     {16, 10, 190}, {14, 25, 190}, {12, 50, 190}, {11, 80, 190},
     {9, 115, 190}, {8, 150, 190}, {5, 180, 190}, {3, 225, 190}, {1, 240, 190},
 };
+// Walk the perimeter clockwise in typing view. Keep the verified package
+// mapping above and the order used by the discovery tools unchanged.
+void lighting_draw_rear(const rgb_led_t *frame, uint8_t brightness) {
+    static const uint8_t clockwise[] = {0,1,2,3,4,5,6,7,8,10,12,21,20,19,18,17,16,15,14,13,11,9};
+    _Static_assert(ARRAY_SIZE(clockwise) == MODULE_REAR_LEDS && ARRAY_SIZE(discovery_back_leds) == MODULE_REAR_LEDS, "Unexpected rear count");
+    for (uint8_t i = 0; i < MODULE_REAR_LEDS; ++i) {
+        rgb_led_t c = frame[i];
+        rgb_matrix_set_color(discovery_back_leds[clockwise[i]].index,
+                             scale8(c.r, brightness), scale8(c.g, brightness), scale8(c.b, brightness));
+    }
+}
+
 // Verified physical front packages, including the badge and repaired R1C13 (103).
 // Evidence: toffee-accounting/discord_capture/led_discovery/front_map_2026-09-25.json
 static const uint8_t discovery_front_leds[] = {
