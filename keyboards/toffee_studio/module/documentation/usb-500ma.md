@@ -18,7 +18,7 @@ and both-Shift rescue. It cannot be combined with unlimited or test modes.
 
 The estimate uses the same repaired PCB-B coefficients as profiles 13 and 14.
 It cannot enforce a physical USB current ceiling. The 15 mA allowance is
-smaller than some recorded errors. The [offline comparison](../../../../AUTORESEARCH/2026-12-27%20Module%20RGBLight/current-replay/README.md)
+smaller than some recorded errors. The [offline comparison](../../../../../AUTORESEARCH/2026-12-27%20Module%20RGBLight/current-replay/README.md)
 details the measurements and remaining hardware checks.
 
 The default build remains Normal 13 at 940 mA. Profile 15 identifies the
