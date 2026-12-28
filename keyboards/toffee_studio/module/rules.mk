@@ -48,6 +48,11 @@ CDC_ENABLE = yes
 EXTRA_USB_INTERFACES = yes
 WPM_ENABLE = yes
 
+# Each regular image identifies its case. The historical test image has no edition.
+ifneq ($(MODULE_EDITION),)
+    OPT_DEFS += -DMODULE_EDITION=$(MODULE_EDITION)
+endif
+
 # An ordinary build uses the 500 mA USB profile. Higher budgets are explicit.
 ifeq ($(MODULE_DEBUG_940MA),yes)
     ifneq ($(filter yes,$(MODULE_USB_500MA) $(MODULE_CURRENT_UNLIMITED) $(MODULE_EXTENSIVE_TEST)),)

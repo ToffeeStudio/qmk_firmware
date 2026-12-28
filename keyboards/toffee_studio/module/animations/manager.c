@@ -1,4 +1,7 @@
 #include "manager.h"
+#ifndef MODULE_EXTENSIVE_TEST
+#    include "lighting/edition.h"
+#endif
 #include "quantum.h"
 #include <lib/lib8tion/lib8tion.h>   // for scale8(), sin8(), etc.
 #include "color.h"
@@ -49,14 +52,15 @@ const uint8_t UNDERGLOW_ANIMATION_COUNT = MODULE_QMK_FIRST + MODULE_QMK_COUNT;
  * @brief Initializes the underglow animation manager.
  */
 void underglow_manager_init(void) {
-#ifdef MODULE_DEFAULT_RAINBOW
-    const uint8_t initial_animation = ANIM_ID_CYCLE_LEFT_RIGHT;
-#else
     const uint8_t initial_animation = ANIM_ID_SOLID;
+    g_underglow_config.speed = 100;
+#ifdef MODULE_EXTENSIVE_TEST
+    g_underglow_config.brightness = MODULE_LED_DISCOVERY_BRIGHTNESS;
+    g_underglow_config.color = (HSV){170, 255, 255};
+#else
+    g_underglow_config.brightness = 66;
+    g_underglow_config.color = (HSV){MODULE_BLUE_HUE, MODULE_BLUE_SAT, 255};
 #endif
-    g_underglow_config.brightness = 200;
-    g_underglow_config.speed      = 100;
-    g_underglow_config.color      = (HSV){170, 255, 255}; // A bright cyan
     g_underglow_config.current_animation_id = initial_animation;
     g_underglow_config.active_animation = underglow_animations[initial_animation];
 
@@ -117,7 +121,6 @@ void underglow_manager_next_anim(void) {
 
 void underglow_manager_set_anim(uint8_t anim_id) {
     if (anim_id >= UNDERGLOW_ANIMATION_COUNT) return;
-    lighting_invalidate_limit();
     g_underglow_config.current_animation_id = anim_id;
     if (anim_id >= MODULE_QMK_FIRST) {
         g_underglow_config.active_animation = NULL;
@@ -127,6 +130,8 @@ void underglow_manager_set_anim(uint8_t anim_id) {
         g_underglow_config.active_animation = animation;
         if (animation->init) animation->init(animation->state);
     }
+    lighting_invalidate_limit();
+    lighting_clamp_rear();
     schedule_underglow_save();
 }
 
@@ -156,7 +161,7 @@ void underglow_manager_set_color_hsv(uint8_t h, uint8_t s, uint8_t v) {
  * @param brightness The new brightness value (0-255).
  */
 void underglow_manager_set_brightness(uint8_t brightness) {
-    g_underglow_config.brightness = brightness;
+    g_underglow_config.brightness = MIN(brightness, lighting_rear_limit());
     schedule_underglow_save();
 }
 
@@ -173,6 +178,7 @@ void underglow_manager_set_color_hs(uint8_t h, uint8_t s) {
     g_underglow_config.color.h = h;
     g_underglow_config.color.s = s;
     g_underglow_config.color.v = 255; // Always use full value for the base color
+    lighting_clamp_rear();
     schedule_underglow_save();
 }
 

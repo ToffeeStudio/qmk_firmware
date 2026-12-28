@@ -113,13 +113,29 @@ class FlashTests(unittest.TestCase):
 
     def test_packaged_profile_checks_image_hash(self):
         digest = hashlib.sha256(self.firmware.read_bytes()).hexdigest()
-        self.assertIsNone(flash.packaged_profile(self.firmware, digest))
+        self.assertIsNone(flash.packaged_image(self.firmware, digest))
         (self.root / "manifest.json").write_text(json.dumps([
             {"file": self.firmware.name, "sha256": digest, "profile": 17}
         ]))
-        self.assertEqual(flash.packaged_profile(self.firmware, digest), 17)
+        self.assertEqual(flash.packaged_image(self.firmware, digest)["profile"], 17)
         with self.assertRaisesRegex(ValueError, "hash"):
-            flash.packaged_profile(self.firmware, "wrong")
+            flash.packaged_image(self.firmware, "wrong")
+
+    @patch.object(flash, "module_status")
+    def test_colour_is_checked_before_flash_and_restore(self, status):
+        for code in (0, 1, 2, 3):
+            status.return_value = bytes([0, 3, 66, 22, 16, 104, 45, 6, 43, 30, 36, 255, code])
+            if code in (0, 2):
+                flash.check_edition(None, "blue", allow_legacy=True)
+            else:
+                with self.assertRaisesRegex(ValueError, "colour"):
+                    flash.check_edition(None, "blue", allow_legacy=True)
+            if code != 2:
+                with self.assertRaisesRegex(ValueError, "colour"):
+                    flash.check_edition(None, "blue", allow_legacy=False)
+        status.reset_mock()
+        flash.check_edition(None, None, allow_legacy=False)
+        status.assert_not_called()
 
     def test_correlated_startup_status(self):
         device = Mock()

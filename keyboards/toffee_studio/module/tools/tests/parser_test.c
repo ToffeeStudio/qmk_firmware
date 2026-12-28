@@ -205,6 +205,9 @@ static void test_parser(void) {
     assert(memcmp(caps + 1, (uint8_t[]){3, 66, 22, 16, 104, MODULE_FRONT_EFFECT_COUNT, MODULE_BADGE_EFFECT_COUNT}, 7) == 0);
     reject_packet(id_lighting_badge_set, (uint8_t[]){2, 18, 0, 255}, 4);
     assert(caps[8] == 43);
+#ifndef MODULE_EXTENSIVE_TEST
+    assert(caps[12] == MODULE_EDITION);
+#endif
     for (uint8_t mode = 0; mode < 43; mode++) {
         uint8_t id = MODULE_QMK_FIRST + mode;
         assert(packet(id_lighting_set_animation, &id, 1) == 0);

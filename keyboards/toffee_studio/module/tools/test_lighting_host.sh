@@ -12,15 +12,15 @@ clang -std=c11 -O1 -g -fsanitize=address,undefined -DMODULE_LIGHTING_HOST_TEST \
 # Uninitialized legacy display/filesystem adapters are traps in parser_test.c.
 sed -n '/^static int parse_set_animation(/,$p' rawhid/module_raw_hid.c > "$test_dir/module_parser.inc"
 test -s "$test_dir/module_parser.inc"
-clang -std=c11 -O1 -g -fsanitize=address,undefined -DMODULE_LED_DISCOVERY \
+clang -std=c11 -O1 -g -fsanitize=address,undefined -DMODULE_EDITION=1 -DMODULE_LED_DISCOVERY \
   -I tools/tests/include -I ../../../tmk_core/protocol -I . -I "$test_dir" tools/tests/groups_test.c lighting/groups.c lighting/lighting.c \
   lighting/power.c lighting/power_profile.c -o "$test_dir/groups"
 "$test_dir/groups"
-clang -std=c11 -O1 -g -fsanitize=address,undefined -DMODULE_LED_DISCOVERY -DMODULE_USB_500MA \
+clang -std=c11 -O1 -g -fsanitize=address,undefined -DMODULE_EDITION=2 -DMODULE_LED_DISCOVERY -DMODULE_USB_500MA \
   -I tools/tests/include -I ../../../tmk_core/protocol -I . -I "$test_dir" tools/tests/groups_test.c lighting/groups.c lighting/lighting.c \
   lighting/power.c lighting/power_profile.c -o "$test_dir/usb-500ma-groups"
 "$test_dir/usb-500ma-groups"
-clang -std=c11 -O1 -g -fsanitize=address,undefined -DMODULE_LED_DISCOVERY -DMODULE_CURRENT_UNLIMITED \
+clang -std=c11 -O1 -g -fsanitize=address,undefined -DMODULE_EDITION=3 -DMODULE_LED_DISCOVERY -DMODULE_CURRENT_UNLIMITED \
   -I tools/tests/include -I ../../../tmk_core/protocol -I . -I "$test_dir" tools/tests/groups_test.c lighting/groups.c lighting/lighting.c \
   lighting/power.c lighting/power_profile.c -o "$test_dir/current-unlimited-groups"
 "$test_dir/current-unlimited-groups"

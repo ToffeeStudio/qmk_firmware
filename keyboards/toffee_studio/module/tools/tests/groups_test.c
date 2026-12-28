@@ -54,6 +54,8 @@ void underglow_manager_task(void) {
         if (g_led_config.flags[i] == LED_FLAG_UNDERGLOW) rgb_matrix_set_color(i, 30, 40, 50);
 }
 void load_underglow_config(void) {}
+static unsigned rear_saves;
+void schedule_underglow_save(void) {rear_saves++;}
 void underglow_persistence_task(void) {}
 bool lighting_storage_load(module_lighting_state_t *s) {
     if (saved_available) *s = saved;
@@ -117,17 +119,10 @@ int main(void) {
     qmk_render();
     now = MODULE_LIGHTING_STARTUP_DELAY_MS + MODULE_LIGHTING_STARTUP_FADE_MS;
     qmk_render();
-#ifdef MODULE_DEFAULT_RAINBOW
-    assert(qmk_mode == RGB_MATRIX_CYCLE_ALL && qmk_hsv.s == 255);
-    assert(module_lighting_state.badge_effect == 3);
-    RGB first_badge = rgb_matrix_ws2812_array[68];
-    now += 500;
-    qmk_render();
-    assert(first_badge.r == 18 && first_badge.g == 255);
-    assert(rgb_matrix_ws2812_array[68].b != first_badge.b);
-#else
+#include "../../lighting/edition.h"
     assert(qmk_mode == RGB_MATRIX_SOLID_COLOR && module_lighting_state.badge_effect == 1);
-#endif
+    assert(qmk_hsv.h == MODULE_BLUE_HUE && qmk_hsv.s == MODULE_BLUE_SAT);
+    assert(module_lighting_state.badge.hue == qmk_hsv.h && module_lighting_state.badge.saturation == qmk_hsv.s);
     assert(saves == 0);
     now = 0; // Existing debounce tests below use a zero-based clock.
     unsigned front = 0, badge = 0, rear = 0;
@@ -154,10 +149,15 @@ int main(void) {
 #else
     assert(limits[2] == (module_power_profile.revision == 18 ? 24 : 159));
     uint8_t full = limits[2];
+    g_underglow_config.brightness = 255;
+    lighting_groups_schedule_save();
+    assert(g_underglow_config.brightness == full && rear_saves == 1);
     module_lighting_state.front.effect = 0;
     lighting_invalidate_limit();
     lighting_output_limits(limits);
     assert(limits[2] > full);
+    lighting_groups_schedule_save();
+    assert(g_underglow_config.brightness == full && rear_saves == 1);
     g_underglow_config.current_animation_id = MODULE_QMK_FIRST;
     lighting_invalidate_limit();
     lighting_output_limits(limits);
@@ -169,7 +169,7 @@ int main(void) {
     assert(g_led_config.matrix_co[0][6] == 103); // Repaired top-row package.
     assert(g_led_config.matrix_co[0][7] == 83 && g_led_config.matrix_co[1][6] == 83);
     assert(g_led_config.matrix_co[7][0] == 18 && g_led_config.matrix_co[6][0] == 18);
-    assert(qmk_enabled && qmk_flags == LED_FLAG_KEYLIGHT && qmk_hsv.v == 18);
+    assert(qmk_enabled && qmk_flags == LED_FLAG_KEYLIGHT && qmk_hsv.v == 102);
     for (uint8_t effect = 0; effect < MODULE_FRONT_EFFECT_COUNT; effect++) {
         front_config_t f = {effect, 200, 37, 80, 190};
         badge_config_t b = {1, 25, 170, 255};

@@ -417,7 +417,6 @@ void lighting_init(void) {
         g_led_config.point[index] = (led_point_t){discovery_back_leds[i].x, discovery_back_leds[i].y};
     }
     underglow_manager_init();
-    underglow_manager_set_brightness(MODULE_LED_DISCOVERY_BRIGHTNESS);
     load_underglow_config();
     lighting_groups_init();
     lighting_enable_underglow();

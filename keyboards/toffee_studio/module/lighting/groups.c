@@ -1,4 +1,7 @@
 #include "groups.h"
+#ifndef MODULE_EXTENSIVE_TEST
+#    include "edition.h"
+#endif
 #include "power.h"
 #include "animations/manager.h"
 #include "lighting.h"
@@ -159,6 +162,18 @@ uint8_t lighting_rear_limit(void) {
 #endif
 }
 
+// Latch the stable effect ceiling, never an individual dim animation frame.
+// A later increase in headroom must not raise the user's setting.
+static bool rear_clamped;
+
+void lighting_clamp_rear(void) {
+    uint8_t limit = lighting_rear_limit();
+    if (g_underglow_config.brightness > limit) {
+        g_underglow_config.brightness = limit;
+        rear_clamped = true;
+    }
+}
+
 void lighting_output_limits(uint8_t *out) {
     out[0] = module_power_profile.front_max;
     out[1] = module_power_profile.badge_max;
@@ -180,10 +195,11 @@ void lighting_groups_init(void) {
     lighting_invalidate_limit();
     memset(&module_lighting_state, 0, sizeof(module_lighting_state));
     memset(module_lighting_state.overrides, 255, sizeof(module_lighting_state.overrides));
-#ifdef MODULE_DEFAULT_RAINBOW
-    module_lighting_state.front = (front_config_t){3, 100, 18, 0, 255}; // Cycle All.
-    module_lighting_state.badge = (badge_config_t){1, 18, 0, 255};
-    module_lighting_state.badge_effect = 3; // Rainbow cycle.
+#ifndef MODULE_EXTENSIVE_TEST
+    // Both zones start near a peak channel of 12 after their independent caps.
+    module_lighting_state.front = (front_config_t){1, 100, 102, MODULE_BLUE_HUE, MODULE_BLUE_SAT};
+    module_lighting_state.badge = (badge_config_t){1, 85, MODULE_BLUE_HUE, MODULE_BLUE_SAT};
+    module_lighting_state.badge_effect = 1;
 #else
     module_lighting_state.front = (front_config_t){1, 100, 18, 0, 0};
     module_lighting_state.badge = (badge_config_t){1, 18, 0, 0};
@@ -191,6 +207,7 @@ void lighting_groups_init(void) {
 #endif
     module_lighting_state.badge_speed = 100;
     bool loaded = lighting_storage_load(&module_lighting_state);
+    lighting_clamp_rear();
     save_pending = false;
     badge_epoch = timer_read32();
     badge_pulse_active = false;
@@ -200,6 +217,12 @@ void lighting_groups_init(void) {
 
 void lighting_groups_schedule_save(void) {
     lighting_invalidate_limit();
+    lighting_clamp_rear();
+    // Never rewrite saved preferences just for booting a lower-budget image.
+    if (rear_clamped) {
+        schedule_underglow_save();
+        rear_clamped = false;
+    }
     save_pending = true;
     last_change = timer_read32();
 }

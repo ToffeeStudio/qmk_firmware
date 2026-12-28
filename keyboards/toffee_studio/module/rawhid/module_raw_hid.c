@@ -1309,6 +1309,7 @@ int module_raw_hid_parse_packet(uint8_t *data, uint8_t length) {
             data[8] = MODULE_QMK_COUNT;
 #ifndef MODULE_EXTENSIVE_TEST
             lighting_output_limits(data + 9);
+            data[12] = MODULE_EDITION; // Capability payload byte 11, independent of power profile.
 #endif
             err = module_ret_success;
             break;
