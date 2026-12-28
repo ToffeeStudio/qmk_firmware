@@ -19,7 +19,7 @@ static int group_for(uint16_t index, uint8_t flags) {
     return -1;
 }
 
-static uint64_t weighted(rgb_led_t c, const uint16_t *coefficients) {
+uint64_t module_power_weighted(rgb_led_t c, const uint16_t *coefficients) {
     return (uint64_t)c.r * coefficients[0] + (uint64_t)c.g * coefficients[1] +
            (uint64_t)c.b * coefficients[2];
 }
@@ -27,9 +27,10 @@ static uint64_t weighted(rgb_led_t c, const uint16_t *coefficients) {
 static rgb_led_t rescale(rgb_led_t c, int group, const module_power_profile_t *profile) {
 #ifndef MODULE_MANUAL_MEASUREMENT
     if (group == 0 || group == 2) {
-        c.r = (uint16_t)c.r * profile->front_badge_max / 255;
-        c.g = (uint16_t)c.g * profile->front_badge_max / 255;
-        c.b = (uint16_t)c.b * profile->front_badge_max / 255;
+        const uint8_t max = group == 0 ? profile->front_max : profile->badge_max;
+        c.r = (uint16_t)c.r * max / 255;
+        c.g = (uint16_t)c.g * max / 255;
+        c.b = (uint16_t)c.b * max / 255;
     }
 #else
     (void)group; (void)profile;
@@ -46,15 +47,20 @@ uint16_t module_power_led_budget(const module_power_profile_t *profile) {
 void module_power_limit(const module_power_profile_t *profile, const rgb_led_t *input,
                         const uint8_t *flags, uint16_t startup_permille,
                         rgb_led_t *output, module_power_frame_t *result) {
-    uint64_t requested = 0, capped = 0, effective = 0;
+    uint64_t requested = 0, fixed = 0, adjustable = 0, effective = 0;
     uint32_t scale = UINT16_MAX;
     for (uint16_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
         int group = group_for(i, flags[i]);
         if (group < 0) continue;
         rgb_led_t c = input[i];
-        requested += weighted(c, profile->channel_ua[group]);
+        requested += module_power_weighted(c, profile->channel_ua[group]);
         c = rescale(c, group, profile);
-        capped += weighted(c, profile->channel_ua[group]);
+        const uint64_t load = module_power_weighted(c, profile->channel_ua[group]);
+        if (profile->rear_only && group != 1) {
+            fixed += load;
+            continue;
+        }
+        adjustable += load;
 #ifndef MODULE_MANUAL_MEASUREMENT
         uint8_t maximum = c.r > c.g ? c.r : c.g;
         if (c.b > maximum) maximum = c.b;
@@ -66,15 +72,19 @@ void module_power_limit(const module_power_profile_t *profile, const rgb_led_t *
     }
 #if !defined(MODULE_MANUAL_MEASUREMENT) && !defined(MODULE_CURRENT_UNLIMITED)
     uint64_t available = (uint64_t)module_power_led_budget(profile) * 1000 * 255;
-    if (!profile->configured || !available) scale = 0;
-    else if (capped > available) {
-        uint32_t budget_scale = available * UINT16_MAX / capped;
+    // Even full white on all 66 keys and 16 badge LEDs fits the smallest
+    // supported budget. Fail dark if a future invalid profile breaks that invariant.
+    if (!available || fixed > available) {
+        startup_permille = 0;
+        scale = 0;
+    } else if (adjustable > available - fixed) {
+        uint32_t budget_scale = (available - fixed) * UINT16_MAX / adjustable;
         if (budget_scale < scale) scale = budget_scale;
     }
 #else
-    (void)capped;
+    (void)fixed; (void)adjustable;
 #endif
-    // Rescale front/badge first, then one common current/startup multiplier.
+    // Startup fades all zones. Only the rear shares the remaining current.
     // Round drive down, current estimates up. The raw
     // render buffer is immutable here, so repeated flushes never compound dimming.
     for (uint16_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
@@ -82,12 +92,13 @@ void module_power_limit(const module_power_profile_t *profile, const rgb_led_t *
         rgb_led_t c = {0};
         if (group >= 0) {
             c = rescale(input[i], group, profile);
-            const uint64_t numerator = (uint64_t)scale * startup_permille;
+            const uint32_t factor = profile->rear_only && group != 1 ? UINT16_MAX : scale;
+            const uint64_t numerator = (uint64_t)factor * startup_permille;
             const uint32_t denominator = (uint32_t)UINT16_MAX * 1000;
             c.r = c.r * numerator / denominator;
             c.g = c.g * numerator / denominator;
             c.b = c.b * numerator / denominator;
-            effective += weighted(c, profile->channel_ua[group]);
+            effective += module_power_weighted(c, profile->channel_ua[group]);
         }
         output[i] = c;
     }
@@ -142,8 +153,10 @@ void lighting_power_status(uint8_t *payload) {
     memset(payload, 0, 25);
     payload[0] = 1;
 #ifndef MODULE_EXTENSIVE_TEST
-    payload[0] = 2; // v2: unchanged fields, byte24 = front/badge rescaling maximum.
-    payload[24] = module_power_profile.front_badge_max;
+    payload[0] = 3; // LED budget is derivable from board, base and margin.
+    payload[22] = module_power_profile.front_max;
+    payload[23] = module_power_profile.badge_max;
+    payload[24] = module_power_profile.rear_only;
 #endif
     payload[1] = (module_power_profile.configured ? 1 : 0) |
                  (last_frame.limited ? 2 : 0) |
@@ -166,5 +179,7 @@ void lighting_power_status(uint8_t *payload) {
     put16(payload + 16, (last_frame.effective_ua + 999) / 1000);
     put16(payload + 18, (uint32_t)last_frame.limit_scale * 1000 / UINT16_MAX);
     put16(payload + 20, last_frame.startup_permille);
+#ifdef MODULE_EXTENSIVE_TEST
     put16(payload + 22, module_power_led_budget(&module_power_profile));
+#endif
 }

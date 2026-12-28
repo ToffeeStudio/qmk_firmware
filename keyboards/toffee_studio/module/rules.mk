@@ -48,7 +48,14 @@ CDC_ENABLE = yes
 EXTRA_USB_INTERFACES = yes
 WPM_ENABLE = yes
 
-# Explicit opt-in only; the normal product build keeps saved-startup behaviour.
+# An ordinary build uses the 500 mA USB profile. Higher budgets are explicit.
+ifeq ($(MODULE_DEBUG_940MA),yes)
+    ifneq ($(filter yes,$(MODULE_USB_500MA) $(MODULE_CURRENT_UNLIMITED) $(MODULE_EXTENSIVE_TEST)),)
+        $(error MODULE_DEBUG_940MA cannot be combined with other power profiles)
+    endif
+else ifeq ($(filter yes,$(MODULE_CURRENT_UNLIMITED) $(MODULE_EXTENSIVE_TEST)),)
+    MODULE_USB_500MA := yes
+endif
 ifeq ($(MODULE_USB_500MA),yes)
     ifneq ($(filter yes,$(MODULE_CURRENT_UNLIMITED) $(MODULE_EXTENSIVE_TEST) $(MODULE_POWER_CALIBRATION) $(MODULE_MANUAL_MEASUREMENT)),)
         $(error MODULE_USB_500MA cannot be combined with unlimited or test modes)

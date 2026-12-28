@@ -1,4 +1,6 @@
 #include "groups.h"
+#include "power.h"
+#include "animations/manager.h"
 #include "lighting.h"
 #include "persistence.h"
 #include <string.h>
@@ -57,6 +59,112 @@ static const uint8_t front_effects[MODULE_FRONT_EFFECT_COUNT] = {
     RGB_MATRIX_SOLID_MULTISPLASH,
 };
 
+#ifndef MODULE_EXTENSIVE_TEST
+// Match the badge's linear control. CIE before the 30-step output range
+// would make low saved settings (including the factory default) disappear.
+RGB rgb_matrix_hsv_to_rgb(HSV hsv) {
+    return hsv_to_rgb_nocie(hsv);
+}
+#endif
+
+#if !defined(MODULE_EXTENSIVE_TEST) && !defined(MODULE_CURRENT_UNLIMITED)
+// Reserve the brightest phase rather than chasing a moving animation frame.
+// All loads use the same uA * 255 units as the final driver.
+static uint64_t peak_load(uint8_t group, RGB colour, uint8_t maximum, bool moving_hue) {
+    const uint16_t *coefficients = module_power_profile.channel_ua[group];
+    colour.r = (uint16_t)colour.r * maximum / 255;
+    colour.g = (uint16_t)colour.g * maximum / 255;
+    colour.b = (uint16_t)colour.b * maximum / 255;
+    if (!moving_hue) return module_power_weighted(colour, coefficients);
+    // HSV can light two channels at peak. The least expensive channel
+    // contributes the saturation floor for a conservative hue-independent bound.
+    uint8_t hi = MAX(colour.r, MAX(colour.g, colour.b));
+    uint8_t lo = MIN(colour.r, MIN(colour.g, colour.b));
+    uint16_t least = MIN(coefficients[0], MIN(coefficients[1], coefficients[2]));
+    return (uint64_t)hi * (coefficients[0] + coefficients[1] + coefficients[2]) - (hi - lo) * least;
+}
+
+static uint64_t rear_peak(uint8_t brightness) {
+    uint8_t effect = g_underglow_config.current_animation_id;
+    HSV hsv = g_underglow_config.color;
+    if (effect < MODULE_QMK_FIRST) {
+        hsv.v = brightness;
+        if (effect >= 4) hsv.s = 0; // Legacy effects may change saturation.
+        return MODULE_REAR_LEDS * peak_load(1, hsv_to_rgb(hsv), 255, effect >= 2);
+    }
+    uint8_t mode = effect - MODULE_QMK_FIRST;
+    if (!mode) return 0;
+    uint8_t level = hsv_to_rgb((HSV){0, 0, brightness}).r;
+    // RGBLight uses full intensity colours before the Module's CIE dimmer.
+    hsv.v = 255;
+    if (mode == 35) return (uint64_t)MODULE_REAR_LEDS * level * module_power_profile.channel_ua[1][2]; // RGB Test, one channel.
+    bool moving = (mode >= 6 && mode <= 14) || (mode >= 24 && mode <= 34) || mode >= 40;
+    if (mode >= 40) hsv.s = 0; // Random twinkle varies saturation too.
+    RGB c = hsv_to_rgb(hsv);
+    c.r = scale8(c.r, level);
+    c.g = scale8(c.g, level);
+    c.b = scale8(c.b, level);
+    unsigned count = MODULE_REAR_LEDS;
+    if (mode >= 15 && mode <= 20) count = 4; // QMK snake length
+    if (mode >= 21 && mode <= 23) count = 3; // QMK knight length
+    if (mode == 36) count /= 2;
+    return count * peak_load(1, c, 255, moving);
+}
+
+static uint8_t rear_maximum(void) {
+    const module_power_profile_t *p = &module_power_profile;
+    const front_config_t *front = &module_lighting_state.front;
+    const badge_config_t *badge = &module_lighting_state.badge;
+    uint64_t fixed = 0;
+    if (front->effect) {
+        HSV hsv = {front->hue, front->saturation, front->brightness};
+        if (front->effect >= 10) hsv.s = 0;
+        RGB c = rgb_matrix_hsv_to_rgb(hsv);
+        for (unsigned i = 0; i < MODULE_MAPPED_LED_COUNT; ++i) {
+            if (!lighting_is_front_led(i)) continue;
+            uint8_t trim = module_lighting_state.overrides[i];
+            RGB pixel = {.r = scale8(c.r, trim), .g = scale8(c.g, trim), .b = scale8(c.b, trim)};
+            fixed += peak_load(0, pixel, p->front_max, front->effect > 2);
+        }
+    }
+    if (badge->enabled && module_lighting_state.badge_effect) {
+        bool rainbow = module_lighting_state.badge_effect == 3;
+        RGB c = hsv_to_rgb_nocie((HSV){badge->hue, rainbow ? 255 : badge->saturation, badge->brightness});
+        unsigned count = module_lighting_state.badge_effect == 4 ? 2 : 16;
+        fixed += count * peak_load(2, c, p->badge_max, rainbow);
+    }
+    uint64_t budget = (uint64_t)module_power_led_budget(p) * 255000;
+    uint16_t low = 0, high = 255;
+    while (low < high) {
+        uint8_t mid = (low + high + 1) / 2;
+        if (fixed + rear_peak(mid) <= budget) low = mid;
+        else high = mid - 1;
+    }
+    return low;
+}
+#endif
+
+static uint8_t rear_limit;
+
+void lighting_invalidate_limit(void) {
+    rear_limit = 0;
+}
+
+uint8_t lighting_rear_limit(void) {
+#if defined(MODULE_CURRENT_UNLIMITED) || defined(MODULE_EXTENSIVE_TEST)
+    return 255;
+#else
+    if (!rear_limit) rear_limit = rear_maximum();
+    return rear_limit;
+#endif
+}
+
+void lighting_output_limits(uint8_t *out) {
+    out[0] = module_power_profile.front_max;
+    out[1] = module_power_profile.badge_max;
+    out[2] = lighting_rear_limit();
+}
+
 static void apply_front(void) {
     front_config_t *front = &module_lighting_state.front;
     // Keep QMK rendering/flush active even when front is off, for independent rear/badge.
@@ -69,6 +177,7 @@ static void apply_front(void) {
 }
 
 void lighting_groups_init(void) {
+    lighting_invalidate_limit();
     memset(&module_lighting_state, 0, sizeof(module_lighting_state));
     memset(module_lighting_state.overrides, 255, sizeof(module_lighting_state.overrides));
 #ifdef MODULE_DEFAULT_RAINBOW
@@ -90,6 +199,7 @@ void lighting_groups_init(void) {
 }
 
 void lighting_groups_schedule_save(void) {
+    lighting_invalidate_limit();
     save_pending = true;
     last_change = timer_read32();
 }

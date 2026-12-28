@@ -5,7 +5,7 @@
 // Retain estimates for comparison, not as evidence of a measured safe ceiling.
 const module_power_profile_t module_power_profile = {
     .revision = 0x8006,
-    .front_badge_max = 255,
+    .front_max = 255, .badge_max = 255,
     .configured = true,
     .board_limit_ma = 1000,
     .base_ma = 120,
@@ -29,7 +29,7 @@ const module_power_profile_t module_power_profile = {
 // Other render paths retain the final limiter; startup-off/watchdog still apply.
 const module_power_profile_t module_power_profile = {
     .revision = 0x8005,
-    .front_badge_max = 255,
+    .front_max = 255, .badge_max = 255,
     .configured = true,
     .board_limit_ma = 1100,
     .base_ma = 80,
@@ -48,20 +48,20 @@ const module_power_profile_t module_power_profile = {
 // older, unrepaired B records have greater underprediction with this model.
 // See AUTORESEARCH/04-09-2026 PCB Lacking Current/
 // repaired-b-fit-20261021/fit.json for data/provenance/limitations.
-// Normal defaults to 940 mA estimated BOARD current, including idle consumption.
+// Default 485 mA and optional 940 mA both include idle consumption.
 // MODULE_USB_500MA selects 485 mA total, leaving 15 mA nominal headroom below
 // a configured 500 mA USB allowance. The fitted 75 mA baseline leaves 410 mA
 // for LEDs. Existing render/output caps, startup and saves stay intact.
 // This caps an ESTIMATE, not sensed current or a certified hardware-safe load.
 const module_power_profile_t module_power_profile = {
 #ifdef MODULE_USB_500MA
-    .revision = 17, // 15 was the 450 mA build. 16 is the desktop experiment.
+    .revision = 18, // 15 was the 450 mA build. 16 is the desktop experiment.
 #elif defined(MODULE_CURRENT_UNLIMITED)
-    .revision = 14, // Normal saves/startup/output caps; current estimate only.
+    .revision = 20, // Normal saves/startup/output caps; current estimate only.
 #else
-    .revision = 13,
+    .revision = 19,
 #endif
-    .front_badge_max = 190, // 25 October: user-requested shared front/badge cap.
+    .front_max = 30, .badge_max = 36, .rear_only = true,
     .configured = true,
 #ifdef MODULE_USB_500MA
     .board_limit_ma = 485,

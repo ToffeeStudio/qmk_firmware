@@ -6,6 +6,21 @@ handover, not a live device-status feed. Read the repository's
 
 ## Current status
 
+**29 December 2026 · Independent brightness limits.** The default build is
+500 mA USB, profile 18, with a 485 mA estimated board budget. Use
+`MODULE_DEBUG_940MA=yes` for profile 19 or `MODULE_CURRENT_UNLIMITED=yes`
+for profile 20. All three map the full front and badge controls to 30 and
+36 respectively. Only underglow adjusts to the remaining estimated power
+on limited builds. QMK effect timing, startup fade, rescue and stored
+preferences remain intact. The separate 0x8006 raw measurement image is unchanged.
+
+Capability 0x85 appends front, badge and available rear maxima in payload
+bytes 8–10. The rear maximum is a stable estimate for the selected effect.
+Power status 0x88 v3 uses bytes 22–24 for the two fixed caps and split mode
+flag. Derive the LED allowance by subtracting baseline and margin from the
+board limit. The limiter multiplier now applies to underglow only. This is
+an estimated budget, not physical current sensing.
+
 **28 December 2026 · Updater startup check.** Before restoring VIA settings,
 the local Mac updater checks the power profile and waits for the LED driver
 to report a valid frame with startup complete. It checks that VIA uptime

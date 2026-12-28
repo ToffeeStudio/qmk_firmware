@@ -5,11 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #define RGB_MATRIX_LED_COUNT 201
-#ifdef MODULE_MANUAL_MEASUREMENT
 #define RGB_MATRIX_MAXIMUM_BRIGHTNESS 255
-#else
-#define RGB_MATRIX_MAXIMUM_BRIGHTNESS 160
-#endif
 #define MODULE_LED_DISCOVERY_BRIGHTNESS 18
 #define MATRIX_ROWS 9
 #define MATRIX_COLS 8
@@ -22,6 +18,8 @@
 #define LED_FLAG_MODIFIER 1
 #define LED_FLAG_UNDERGLOW 2
 #define LED_FLAG_INDICATOR 8
+#define MAX(a,b) ((a) > (b) ? (a) : (b))
+#define MIN(a,b) ((a) < (b) ? (a) : (b))
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 #define HAS_FLAGS(value, flags) (((value) & (flags)) == (flags))
 #define uprintf(...) ((void)0)

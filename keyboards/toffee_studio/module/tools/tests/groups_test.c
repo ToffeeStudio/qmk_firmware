@@ -41,6 +41,10 @@ void rgb_matrix_set_color(uint16_t i, uint8_t r, uint8_t g, uint8_t b) {
 void rgb_matrix_set_color_all(uint8_t r, uint8_t g, uint8_t b) {
     for (unsigned i = 0; i < 201; i++) rgb_matrix_set_color(i, r, g, b);
 }
+// Identity value curve for the host fixture. Hardware uses QMK's CIE table.
+RGB hsv_to_rgb(HSV hsv) {
+    return (RGB){.r=hsv.v, .g=hsv.s ? 0 : hsv.v, .b=hsv.s ? 0 : hsv.v};
+}
 RGB hsv_to_rgb_nocie(HSV hsv) {return (RGB){.r = hsv.v, .g = hsv.s, .b = hsv.h};}
 void underglow_manager_init(void) {memset(&g_underglow_config, 0, sizeof(g_underglow_config));}
 void underglow_manager_set_brightness(uint8_t value) {g_underglow_config.brightness = value;}
@@ -134,17 +138,45 @@ int main(void) {
         assert(lighting_is_front_led(i) == (HAS_FLAGS(g_led_config.flags[i], LED_FLAG_KEYLIGHT)));
     }
     assert(front == 66 && badge == 16 && rear == 22);
+    module_lighting_state_t before = module_lighting_state;
+    animation_config_t saved_rear = g_underglow_config;
+    module_lighting_state.front = (front_config_t){1, 0, 255, 255, 255};
+    module_lighting_state.badge = (badge_config_t){1, 255, 255, 255}; // Fixture renders as white.
+    module_lighting_state.badge_effect = 1;
+    g_underglow_config.current_animation_id = MODULE_QMK_FIRST + 1;
+    g_underglow_config.color.s = 0;
+    uint8_t limits[3];
+    lighting_invalidate_limit();
+    lighting_output_limits(limits);
+    assert(limits[0] == 30 && limits[1] == 36);
+#ifdef MODULE_CURRENT_UNLIMITED
+    assert(limits[2] == 255);
+#else
+    assert(limits[2] == (module_power_profile.revision == 18 ? 24 : 159));
+    uint8_t full = limits[2];
+    module_lighting_state.front.effect = 0;
+    lighting_invalidate_limit();
+    lighting_output_limits(limits);
+    assert(limits[2] > full);
+    g_underglow_config.current_animation_id = MODULE_QMK_FIRST;
+    lighting_invalidate_limit();
+    lighting_output_limits(limits);
+    assert(limits[2] == 255);
+#endif
+    module_lighting_state = before;
+    g_underglow_config = saved_rear;
+    lighting_invalidate_limit();
     assert(g_led_config.matrix_co[0][6] == 103); // Repaired top-row package.
     assert(g_led_config.matrix_co[0][7] == 83 && g_led_config.matrix_co[1][6] == 83);
     assert(g_led_config.matrix_co[7][0] == 18 && g_led_config.matrix_co[6][0] == 18);
-    assert(qmk_enabled && qmk_flags == LED_FLAG_KEYLIGHT && qmk_hsv.v == scale8(18, 160));
+    assert(qmk_enabled && qmk_flags == LED_FLAG_KEYLIGHT && qmk_hsv.v == 18);
     for (uint8_t effect = 0; effect < MODULE_FRONT_EFFECT_COUNT; effect++) {
         front_config_t f = {effect, 200, 37, 80, 190};
         badge_config_t b = {1, 25, 170, 255};
         assert(lighting_set_front(&f));
         assert(lighting_set_badge(&b));
         assert(qmk_enabled && qmk_mode && qmk_speed == 200);
-        assert(qmk_hsv.v == (effect ? scale8(37, 160) : 0));
+        assert(qmk_hsv.v == (effect ? 37 : 0));
         assert(memcmp(&module_lighting_state.front, &f, 5) == 0);
         qmk_render();
         for (unsigned i = 0; i < 201; i++) {

@@ -85,7 +85,7 @@ static void test_parser(void) {
 #ifdef MODULE_EXTENSIVE_TEST
         assert(data[1] == 1 && data[25] == 0);
 #else
-        assert(data[1] == 2 && data[25] == module_power_profile.front_badge_max);
+        assert(data[1] == 3 && data[23] == 30 && data[24] == 36 && data[25] == 1);
 #endif
         assert(data[26] == 0xA5 && data[27] == id_lighting_power_status);
         assert(memcmp(packet_id, data + 28, 4) == 0);

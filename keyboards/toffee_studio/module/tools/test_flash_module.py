@@ -131,7 +131,7 @@ class FlashTests(unittest.TestCase):
                 self.assertEqual(len(packet), 33)
                 self.assertEqual(packet[:3], bytes([0, 9, 0x88]))
                 data = bytearray(size)
-                struct.pack_into("<BBH", data, 1, 1 if flags & 32 else 2, flags, 13)
+                struct.pack_into("<BBH", data, 1, 1 if flags & 32 else 3 if flags & 64 else 2, flags, 13)
                 struct.pack_into("<H", data, 21, scale)
                 data[26:] = bytes([0xA5]) + packet[2:7]
                 return bytes(data)

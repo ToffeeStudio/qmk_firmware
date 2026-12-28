@@ -20,6 +20,9 @@ typedef struct __attribute__((packed)) {
 } module_lighting_state_t;
 
 extern module_lighting_state_t module_lighting_state;
+void lighting_invalidate_limit(void);
+uint8_t lighting_rear_limit(void);
+void lighting_output_limits(uint8_t *out); // Front, badge, available rear slider maximum.
 void lighting_groups_init(void);
 void lighting_groups_task(void);
 bool lighting_set_front(const front_config_t *config);

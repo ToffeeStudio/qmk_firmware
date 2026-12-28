@@ -3,6 +3,7 @@
 #include <lib/lib8tion/lib8tion.h>   // for scale8(), sin8(), etc.
 #include "color.h"
 #include "lighting/lighting.h"
+#include "lighting/groups.h"
 #include "persistence.h"
 
 // --- Include all your animation modules here ---
@@ -69,10 +70,12 @@ void underglow_manager_init(void) {
  * @brief The main update task for the underglow system.
  */
 void underglow_manager_task(void) {
+    // Constrain the rendered level without writing to saved settings on boot.
+    uint8_t brightness = MIN(g_underglow_config.brightness, lighting_rear_limit());
     if (g_underglow_config.current_animation_id >= MODULE_QMK_FIRST) {
         // Apply the same CIE brightness ceiling to every mode, including
         // RGB Test, Christmas and Breathing which generate their own values.
-        uint8_t level = hsv_to_rgb((HSV){0, 0, g_underglow_config.brightness}).r;
+        uint8_t level = hsv_to_rgb((HSV){0, 0, brightness}).r;
         lighting_draw_rear(module_rgblight_frame(), level);
         return;
     }
@@ -92,7 +95,7 @@ void underglow_manager_task(void) {
             HSV hsv_out = g_underglow_config.active_animation->task(&params);
 
             // 2. Apply the global brightness setting from our config.
-            hsv_out.v = scale8(hsv_out.v, g_underglow_config.brightness);
+            hsv_out.v = scale8(hsv_out.v, brightness);
 
             // 3. Convert the final HSV color to RGB.
             RGB rgb_out = hsv_to_rgb(hsv_out);
@@ -114,6 +117,7 @@ void underglow_manager_next_anim(void) {
 
 void underglow_manager_set_anim(uint8_t anim_id) {
     if (anim_id >= UNDERGLOW_ANIMATION_COUNT) return;
+    lighting_invalidate_limit();
     g_underglow_config.current_animation_id = anim_id;
     if (anim_id >= MODULE_QMK_FIRST) {
         g_underglow_config.active_animation = NULL;
@@ -165,6 +169,7 @@ void underglow_manager_set_brightness(uint8_t brightness) {
  */
 void underglow_manager_set_color_hs(uint8_t h, uint8_t s) {
     if (g_underglow_config.current_animation_id >= MODULE_QMK_FIRST) module_rgblight_color(h, s);
+    lighting_invalidate_limit();
     g_underglow_config.color.h = h;
     g_underglow_config.color.s = s;
     g_underglow_config.color.v = 255; // Always use full value for the base color

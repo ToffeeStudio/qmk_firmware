@@ -1307,6 +1307,9 @@ int module_raw_hid_parse_packet(uint8_t *data, uint8_t length) {
             data[6] = MODULE_FRONT_EFFECT_COUNT;
             data[7] = MODULE_BADGE_EFFECT_COUNT;
             data[8] = MODULE_QMK_COUNT;
+#ifndef MODULE_EXTENSIVE_TEST
+            lighting_output_limits(data + 9);
+#endif
             err = module_ret_success;
             break;
         case id_lighting_badge_animation_get:

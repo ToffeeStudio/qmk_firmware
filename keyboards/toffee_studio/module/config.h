@@ -41,12 +41,8 @@
 #define MODULE_LED_DISCOVERY
 #define MODULE_LED_DISCOVERY_BRIGHTNESS 18
 
-// Manual measurement must not silently remap the front slider's 0..255 range.
-#ifdef MODULE_MANUAL_MEASUREMENT
+// Render the full slider range. The final driver applies each output cap once.
 #define RGB_MATRIX_MAXIMUM_BRIGHTNESS 255
-#else
-#define RGB_MATRIX_MAXIMUM_BRIGHTNESS 160
-#endif
 
 #define ENABLE_RGB_MATRIX_ALPHAS_MODS
 #define ENABLE_RGB_MATRIX_GRADIENT_UP_DOWN

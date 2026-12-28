@@ -23,7 +23,7 @@ const module_power_profile_t module_power_profile = {
     .revision = 42, .configured = true, .board_limit_ma = 350, .base_ma = 90, .margin_ma = 35,
     .channel_ua = {{13000, 14000, 15000}, {11000, 12000, 13000}, {9000, 10000, 11000}},
     .channel_ceiling = {160, 255, 255},
-    .front_badge_max = 255,
+    .front_max = 255, .badge_max = 255,
 };
 #endif
 
@@ -97,18 +97,19 @@ int main(void) {
 #if !defined(MODULE_POWER_CALIBRATION) && !defined(POWER_TEST_PROFILE)
     // Repaired PCB-B model; the whole-board cap includes the fitted baseline.
 #ifdef MODULE_USB_500MA
-    assert(module_power_profile.revision == 17 && module_power_profile.configured);
+    assert(module_power_profile.revision == 18 && module_power_profile.configured);
     assert(module_power_profile.board_limit_ma == 485);
     assert(module_power_led_budget(&module_power_profile) == 410);
 #else
-    assert(module_power_profile.revision == 13 && module_power_profile.configured);
+    assert(module_power_profile.revision == 19 && module_power_profile.configured);
     assert(module_power_profile.board_limit_ma == 940);
     assert(module_power_led_budget(&module_power_profile) == 865);
 #endif
-    assert(module_power_profile.front_badge_max == 190);
+    assert(module_power_profile.front_max == 30 && module_power_profile.badge_max == 36 && module_power_profile.rear_only);
     assert(module_power_profile.base_ma == 75 && module_power_profile.margin_ma == 0);
     module_power_profile_t candidate = module_power_profile;
-    candidate.front_badge_max = 255; // Isolate unchanged estimator and budget boundary.
+    candidate.rear_only = false;
+    candidate.front_max = candidate.badge_max = 255; // Isolate unchanged estimator and budget boundary.
     // Fixed unscaled regression vectors for the repaired-B coefficients.
     // Requested demand remains visible even when final output must be limited.
     const struct {int group; uint8_t r, g, b; uint16_t estimate_ma;} samples[] = {
@@ -158,7 +159,7 @@ int main(void) {
         assert(result.requested_ua == (demand(input, &candidate) + 254) / 255);
         assert(result.effective_ua == (demand(output, &candidate) + 254) / 255);
         for (unsigned i = 0; i < 104; i++) {
-            unsigned max = group(i) == 1 ? 255 : 190;
+            unsigned max = group(i) == 1 ? 255 : group(i) == 0 ? 30 : 36;
             assert(output[i].r == input[i].r * max / 255);
             assert(output[i].g == input[i].g * max / 255);
             assert(output[i].b == input[i].b * max / 255);
@@ -175,7 +176,14 @@ int main(void) {
         assert(candidate.base_ma + (result.effective_ua + 999) / 1000 <= candidate.board_limit_ma);
         assert(result.effective_ua == (demand(output, &candidate) + 254) / 255);
         assert(memcmp(input, original, sizeof(input)) == 0);
-        if (level == 255) assert(result.limited);
+        for (unsigned i = 0; i < 104; i++) {
+            if (group(i) != 1) assert(output[i].r == level * (group(i) == 0 ? 30 : 36) / 255);
+        }
+        if (level == 255) {
+            assert(result.limited);
+            for (unsigned i = 0; i < 104; i++)
+                if (group(i) == 1) assert(output[i].r == (candidate.revision == 18 ? 24 : 159));
+        }
     }
 #endif
 #ifdef MODULE_POWER_CALIBRATION
@@ -198,7 +206,7 @@ int main(void) {
         .configured = true, .board_limit_ma = 500, .base_ma = 100, .margin_ma = 50,
         .channel_ua = {{12000, 15000, 18000}, {10000, 9000, 8000}, {20000, 19000, 18000}},
         .channel_ceiling = {160, 255, 255},
-        .front_badge_max = 255,
+        .front_max = 255, .badge_max = 255,
     };
     memset(input, 0, sizeof(input));
     module_power_limit(&profile, input, g_led_config.flags, 1000, output, &result);
@@ -221,7 +229,8 @@ int main(void) {
     // 20,000 frames: channel extremes, mixed colours, huge coefficients, tiny
     // headroom, zero budget, unknown profile, every startup phase and integer bounds.
     for (unsigned trial = 0; trial < 20000; trial++) {
-        profile.front_badge_max = random32() % 256;
+        profile.front_max = random32() % 256;
+        profile.badge_max = random32() % 256;
         for (unsigned g = 0; g < 3; g++) {
             for (unsigned c = 0; c < 3; c++) profile.channel_ua[g][c] = 1 + random32() % 65535;
             profile.channel_ceiling[g] = random32() % 256;
@@ -246,7 +255,7 @@ int main(void) {
             int g = group(i);
             RGB o = output[i], c = input[i];
             if (g < 0) {assert(!o.r && !o.g && !o.b); continue;}
-            unsigned max = g == 1 ? 255 : profile.front_badge_max;
+            unsigned max = g == 1 ? 255 : g == 0 ? profile.front_max : profile.badge_max;
             c.r = (uint16_t)c.r * max / 255;
             c.g = (uint16_t)c.g * max / 255;
             c.b = (uint16_t)c.b * max / 255;
@@ -265,7 +274,7 @@ int main(void) {
 #ifdef MODULE_EXTENSIVE_TEST
     assert(status[1] == 1 && status[25] == 0);
 #else
-    assert(status[1] == 2 && status[25] == module_power_profile.front_badge_max);
+    assert(status[1] == 3 && status[23] == module_power_profile.front_max && status[24] == module_power_profile.badge_max);
 #endif
     assert(!(status[2] & 16));
     rgb_matrix_driver.init();
@@ -283,9 +292,13 @@ int main(void) {
         assert(u16(status + 5) == elapsed + 1);
         assert(u16(status + 17) == (demand(wire, &module_power_profile) + 254999) / 255000);
         assert(u16(status + 21) == elapsed);
+#ifdef MODULE_EXTENSIVE_TEST
         assert(u16(status + 23) == module_power_led_budget(&module_power_profile));
+#else
+        assert(status[25] == module_power_profile.rear_only);
+#endif
         for (unsigned i = 0; i < 104; i++) {
-            unsigned max = group(i) == 1 ? 255 : module_power_profile.front_badge_max;
+            unsigned max = group(i) == 1 ? 255 : group(i) == 0 ? module_power_profile.front_max : module_power_profile.badge_max;
             assert(wire[i].r <= max && wire[i].g <= max && wire[i].b <= max);
         }
 #ifdef MODULE_EXTENSIVE_TEST
@@ -324,12 +337,12 @@ int main(void) {
         rgb_matrix_driver.flush();
         uint8_t telemetry[25];
         lighting_power_status(telemetry);
-        assert(u16(telemetry + 2) == 17 && u16(telemetry + 8) == 485);
-        assert(u16(telemetry + 10) == 75 && u16(telemetry + 22) == 410);
+        assert(u16(telemetry + 2) == 18 && u16(telemetry + 8) == 485);
+        assert(u16(telemetry + 10) == 75 && telemetry[22] == 30 && telemetry[23] == 36 && telemetry[24] == 1);
         assert(u16(telemetry + 16) == (demand(wire, &module_power_profile) + 254999) / 255000);
         assert(75 + u16(telemetry + 16) <= 485);
     }
-    puts("500 mA USB PASS: profile 17, 20,000 transmitted frames at or below 485 mA estimated total.");
+    puts("500 mA USB PASS: profile 18, 20,000 transmitted frames at or below 485 mA estimated total.");
 #endif
     puts("Power PASS: 20,000 bounded frames, immutable render buffer, colour coefficients, package limits, 103/padding, final TX, 1001 fade phases, read-only telemetry; no hardware.");
 }
