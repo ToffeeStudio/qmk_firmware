@@ -111,20 +111,79 @@ class FlashTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "both Module"):
             flash.wait_for_module(self.location)
 
+    def test_packaged_profile_checks_image_hash(self):
+        digest = hashlib.sha256(self.firmware.read_bytes()).hexdigest()
+        self.assertIsNone(flash.packaged_profile(self.firmware, digest))
+        (self.root / "manifest.json").write_text(json.dumps([
+            {"file": self.firmware.name, "sha256": digest, "profile": 17}
+        ]))
+        self.assertEqual(flash.packaged_profile(self.firmware, digest), 17)
+        with self.assertRaisesRegex(ValueError, "hash"):
+            flash.packaged_profile(self.firmware, "wrong")
+
+    def test_correlated_startup_status(self):
+        device = Mock()
+        for flags, scale, ready in [(5, 0, False), (29, 500, False), (5, 1000, False),
+                                    (17, 1000, False), (29, 1000, False), (21, 1000, True),
+                                    (53, 1000, True), (85, 1000, True)]:
+            def reply(size, timeout):
+                packet, = device.write.call_args.args
+                self.assertEqual(len(packet), 33)
+                self.assertEqual(packet[:3], bytes([0, 9, 0x88]))
+                data = bytearray(size)
+                struct.pack_into("<BBH", data, 1, 1 if flags & 32 else 2, flags, 13)
+                struct.pack_into("<H", data, 21, scale)
+                data[26:] = bytes([0xA5]) + packet[2:7]
+                return bytes(data)
+            device.read.side_effect = reply
+            self.assertEqual(flash.startup_status(device), (13, ready))
+        device.read.side_effect = None
+        device.read.return_value = bytes(32)
+        with self.assertRaisesRegex(ValueError, "power status reply"):
+            flash.startup_status(device)
+
     @patch.object(flash.time, "sleep")
     @patch.object(flash.usb.core, "find", return_value=[])
+    @patch.object(flash, "startup_status")
     @patch.object(flash, "via_command")
-    def test_stability_rejects_reboot(self, command, find, sleep):
+    def test_ready_finishes_after_two_uptimes_and_fade_waits(self, command, status, find, sleep):
+        for samples in [[True, True], [False, False, True]]:
+            sleep.reset_mock()
+            status.side_effect = [(17, ready) for ready in samples]
+            command.side_effect = [bytes([1, 0, 12])] + [
+                bytes([2, 1]) + (100 * i).to_bytes(4, "big") for i in range(len(samples))]
+            flash.verify_stability(Mock(), 17)
+            self.assertEqual(sleep.call_count, len(samples) - 1)
+            sleep.assert_called_with(0.1)
+        command.side_effect = [bytes([1, 0, 12])]
+        status.side_effect = [(13, True)]
+        with self.assertRaisesRegex(ValueError, "profile"):
+            flash.verify_stability(Mock(), 17)
+
+    @patch.object(flash.time, "monotonic", side_effect=[0, 0, 6])
+    @patch.object(flash.time, "sleep")
+    @patch.object(flash.usb.core, "find", return_value=[])
+    @patch.object(flash, "startup_status", return_value=(17, False))
+    @patch.object(flash, "via_command", side_effect=[bytes([1, 0, 12]), bytes([2, 1, 0, 0, 0, 1])])
+    def test_unfinished_startup_stops(self, command, status, find, sleep, clock):
+        with self.assertRaisesRegex(ValueError, "did not finish"):
+            flash.verify_stability(Mock(), 17)
+
+    @patch.object(flash.time, "sleep")
+    @patch.object(flash.usb.core, "find", return_value=[])
+    @patch.object(flash, "startup_status", return_value=(13, True))
+    @patch.object(flash, "via_command")
+    def test_stability_rejects_reboot(self, command, status, find, sleep):
         command.side_effect = [b"\x01\x00\x0c", b"\x02\x01" + (2000).to_bytes(4, "big"),
                                b"\x02\x01" + (1).to_bytes(4, "big")]
         with self.assertRaisesRegex(ValueError, "rebooted"):
-            flash.verify_stability(Mock())
+            flash.verify_stability(Mock(), 13)
 
     @patch.object(flash.usb.core, "find", return_value=[Mock()])
     @patch.object(flash, "via_command", return_value=b"\x01\x00\x0c")
     def test_stability_rejects_bootloader(self, command, find):
         with self.assertRaisesRegex(ValueError, "bootloader"):
-            flash.verify_stability(Mock())
+            flash.verify_stability(Mock(), 13)
 
     @patch.object(flash.sys, "platform", "darwin")
     @patch.object(flash.usb.core, "find", return_value=[])
@@ -165,6 +224,14 @@ class FlashTests(unittest.TestCase):
         self.assertEqual(report["human_typing_and_lighting_confirmation"], "pending")
         restore.assert_called_once()
         verify.assert_called_once()
+
+        # Verification must succeed before any settings write.
+        restore.reset_mock()
+        verify.side_effect = ValueError("startup failed")
+        with self.assertRaisesRegex(ValueError, "startup failed"):
+            flash.flash_module(self.firmware, self.drive, "EXPECTED", self.location,
+                               self.root / "unready", "bootloader", snapshot, False)
+        restore.assert_not_called()
 
         # A failed copy is recorded, never retried or mistaken for verification.
         completed_run = archive.parent

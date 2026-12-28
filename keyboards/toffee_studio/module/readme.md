@@ -6,6 +6,13 @@ handover, not a live device-status feed. Read the repository's
 
 ## Current status
 
+**28 December 2026 · Updater startup check.** Before restoring VIA settings,
+the local Mac updater checks the power profile and waits for the LED driver
+to report a valid frame with startup complete. It checks that VIA uptime
+advances, then restores settings and reads them back. A stuck startup stops
+verification after five seconds. This check does not cover delayed crashes.
+The four firmware images and their lighting limits are unchanged.
+
 **28 December 2026 · Badge Chase.** Effect 4 crossfades adjacent LEDs and
 leaves a short, fading trail behind the brightest LED. The existing speed
 curve, direction, LED order and saved settings are unchanged. All four local
