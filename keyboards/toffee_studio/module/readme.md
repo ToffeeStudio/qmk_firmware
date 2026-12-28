@@ -6,6 +6,13 @@ handover, not a live device-status feed. Read the repository's
 
 ## Current status
 
+**28 December 2026 · Badge Chase.** Effect 4 crossfades adjacent LEDs and
+leaves a short, fading trail behind the brightest LED. The existing speed
+curve, direction, LED order and saved settings are unchanged. All four local
+variants include this change. The measurement build ID is now `0x26122801`.
+Run `sh tools/test_lighting_host.sh` to check timing and the wrap from the
+last LED to the first.
+
 **27 December 2026 · Local 500 mA USB option.** [Profile 17](documentation/usb-500ma.md)
 enforces a 485 mA estimated board budget (75 mA baseline and 410 mA LEDs).
 Profile 15 remains the earlier 450 mA release. Hardware checks are pending.

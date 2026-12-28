@@ -1,4 +1,27 @@
 // Actual independent badge renderer; no USB, camera or live LEDs.
+static void test_badge_chase(badge_config_t *config, uint8_t speed, unsigned period) {
+    assert(lighting_set_badge_animation(config, 4, speed));
+    uint8_t previous[16] = {0};
+    for (unsigned ms = 0; ms <= period; ms++, now++) {
+        qmk_render();
+        unsigned total = 0;
+        for (unsigned i = 0; i < 16; i++) {
+            uint8_t value = rgb_matrix_ws2812_array[65 + i].r;
+            if (ms) assert(value <= previous[i] + 8 && previous[i] <= value + 8);
+            previous[i] = value;
+            total += value;
+        }
+        assert(total >= 335 && total <= 340); // Constant light through each handoff, within rounding.
+        if (!ms || ms == period) {
+            assert(previous[0] == 200 && previous[1] == 0);
+            assert(previous[15] == 100 && previous[14] == 31 && previous[13] == 6);
+        }
+        if (ms * 2 == period) assert(previous[8] == 200);
+        if (ms * 32 == period) assert(previous[0] == 150 && previous[1] == 100);
+        if (ms * 32 == period * 31) assert(previous[15] == 150 && previous[0] == 100);
+    }
+}
+
 static void test_badge_animations(void) {
     saved_available = false; now = 0; lighting_init(); qmk_render();
     now = 2000; qmk_render();
@@ -21,6 +44,9 @@ static void test_badge_animations(void) {
             assert(memcmp(&before, &module_lighting_state, sizeof(before)) == 0);
         }
     }
+    test_badge_chase(&config, 0, 4000);
+    test_badge_chase(&config, 203, 1214);
+    test_badge_chase(&config, 255, 500);
     now = UINT32_MAX - 100;
     assert(lighting_set_badge_animation(&config, 2, 0));
     qmk_render(); assert(rgb_matrix_ws2812_array[68].r == 0);

@@ -156,7 +156,9 @@ void lighting_groups_task(void) {
     const badge_config_t *badge = &module_lighting_state.badge;
     uint8_t effect = module_lighting_state.badge_effect;
     uint16_t period = 4000 - (uint16_t)module_lighting_state.badge_speed * 3500 / 255;
-    uint8_t phase = (timer_elapsed32(badge_epoch) % period) * 256 / period;
+    // One lap spans 16 LEDs with 8 fractional bits between neighbours.
+    uint16_t chase = (timer_elapsed32(badge_epoch) % period) * 4096u / period;
+    uint8_t phase = chase >> 4;
     uint8_t position = 0;
     for (uint16_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
         if (g_led_config.flags[i] != LED_FLAG_INDICATOR) continue;
@@ -168,8 +170,12 @@ void lighting_groups_task(void) {
             hsv.h += phase;
             hsv.s = 255;
         } else if (effect == 4) { // Chase in the badge's electrical address order.
-            uint8_t distance = (position + 16 - phase / 16) % 16;
-            hsv.v = distance < 4 ? (uint16_t)hsv.v * (4 - distance) / 4 : 0;
+            // Crossfade the head and its fading tail, including the last-to-first step.
+            static const uint16_t trail[16] = {256, 128, 40, 8};
+            uint8_t age = ((chase >> 8) + 16 - position) & 15;
+            uint8_t fraction = chase & 255;
+            uint32_t level = trail[age] * (256 - fraction) + trail[(age + 1) & 15] * fraction;
+            hsv.v = (hsv.v * level + 32768u) >> 16;
         } else if (effect == 5) { // Typing pulse; releases do not retrigger it.
             uint16_t duration = 1200 - (uint16_t)module_lighting_state.badge_speed * 1000 / 255;
             uint32_t age = timer_elapsed32(badge_last_press);
