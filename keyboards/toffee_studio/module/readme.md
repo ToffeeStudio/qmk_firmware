@@ -6,6 +6,27 @@ handover, not a live device-status feed. Read the repository's
 
 ## Current status
 
+**29 December 2026 · Case editions.** Regular images now require a case ID.
+From the firmware root, build the three USB images or all nine images with
+the [edition builder](tools/build_editions.py). It does not access USB.
+
+```sh
+python3 keyboards/toffee_studio/module/tools/build_editions.py --edition all --output .build/images
+python3 keyboards/toffee_studio/module/tools/build_editions.py --edition all --profile all --output .build/images
+```
+
+For one image, use `--edition white`, `blue` or `black` with `--profile usb-500ma`
+(default), `normal` (Debug 940 mA) or `current-unlimited`. For direct QMK builds,
+pass `MODULE_EDITION=1` (white), `2` (blue) or `3` (black). These IDs appear in
+0x85 payload byte 11. Zero indicates older or edition-neutral firmware. Keep
+the original 0x26122801 measurement file unchanged and outside this matrix.
+
+Unsaved zones start solid in the edition's blue. Saved effects and the
+startup fade take precedence. Once the stable power ceiling lowers underglow,
+more headroom only expands the available range. Increase brightness explicitly.
+The normal app updater verifies edition before restoring VIA data. Use a
+matching, explicitly selected file for bootloader recovery.
+
 **29 December 2026 · Independent brightness limits.** The default build is
 500 mA USB, profile 18, with a 485 mA estimated board budget. Use
 `MODULE_DEBUG_940MA=yes` for profile 19 or `MODULE_CURRENT_UNLIMITED=yes`
